@@ -5,12 +5,7 @@ name: LIBWRT-AX3600
 
 #CI计划
 on:
-  #自动清理完成后自动编译（Auto-Clean.yml 本身保持原样不动）
-  workflow_run:
-    workflows: [Auto-Clean]
-    types: [completed]
-    branches: [main]
-  #手动编译
+  #由 Auto-Clean 检查到上游有新提交后显式拉起；也支持手动编译
   workflow_dispatch:
     inputs:
       PACKAGE:
@@ -30,8 +25,6 @@ permissions: write-all
 jobs:
   config:
     name: ${{matrix.CONFIG}}
-    #手动触发直接编译；自动触发则仅在清理成功时编译
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     strategy:
       fail-fast: false
       matrix:
