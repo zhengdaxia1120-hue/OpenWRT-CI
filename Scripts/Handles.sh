@@ -69,3 +69,27 @@ if [ -d "$GITHUB_WORKSPACE/files" ]; then
     echo "Custom files copied successfully!"
     
 fi
+
+# LibWrt 适配：补齐 Settings.sh 需要的目录；无 Wi-Fi 配置移除设备包中的无线组件
+if [[ "${WRT_SOURCE,,}" == *"libwrt"* ]]; then
+	mkdir -p ./target/linux/qualcommax/base-files/etc/uci-defaults ./target/linux/qualcommax/dts
+
+	if [[ "${WRT_CONFIG,,}" == *"wifi-no"* ]]; then
+		MK="./target/linux/qualcommax/image/ipq807x.mk"
+		if [ -f "$MK" ]; then
+			python3 - "$MK" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+old = "DEVICE_PACKAGES := ipq-wifi-xiaomi_ax3600 kmod-ath10k-ct-smallbuffers ath10k-firmware-qca9887-ct \\\n\t\t-kmod-usb3"
+new = "DEVICE_PACKAGES := \\\n\t\t-kmod-usb3"
+if old in s:
+    s = s.replace(old, new)
+    print("libwrt ax3600 wifi device packages removed")
+else:
+    print("libwrt ax3600 device packages pattern not found")
+open(p, "w", encoding="utf-8").write(s)
+PY
+		fi
+	fi
+fi
