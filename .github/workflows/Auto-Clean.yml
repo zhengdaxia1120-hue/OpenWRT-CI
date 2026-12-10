@@ -16,27 +16,33 @@ jobs:
   auto_clean:
     runs-on: ubuntu-24.04
     steps:
-      # 前提：上游源码有新提交才继续清理与编译
+      # 前提：各源码有更新才清理并触发对应编译；锚点存于仓库变量，不随 Release 删除而丢失
       - name: Check upstream new commits
         id: check
         env:
           GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
         run: |
-          UP=$(gh api repos/LiBwrt/LibWrt/commits/25.12-nss --jq .sha)
-          LAST=$(gh api "repos/${{github.repository}}/releases?per_page=100" \
-            --jq 'map(select((.body // "") | contains("LiBwrt/LibWrt"))) | .[0].body // ""' \
-            | grep -oE '提交：[[:space:]]*[0-9a-f]{40}' | head -1 | grep -oE '[0-9a-f]{40}' || true)
-          echo "upstream commit : ${UP}"
-          echo "last built commit: ${LAST:-none}"
-          if [ "$UP" = "$LAST" ]; then
-            echo "has_new=false" >> "$GITHUB_OUTPUT"
-            echo "No new upstream commit, skip clean & build."
-          else
+          check_one() {
+            local repo="$1" branch="$2" var="$3"
+            local head=$(gh api "repos/$repo/commits/$branch" --jq .sha)
+            local last=$(gh variable get "$var" --repo "$GITHUB_REPOSITORY" 2>/dev/null || echo "")
+            echo "  $repo [$branch]: head=${head:0:12} last=${last:0:12}"
+            if [ "$head" != "$last" ]; then echo "true"; else echo "false"; fi
+          }
+          LIBWRT_NEW=$(check_one LiBwrt/LibWrt 25.12-nss LIBWRT_LAST_SHA | tail -1)
+          QCA_OWRT_NEW=$(check_one VIKINGYFY/immortalwrt owrt QCA_OWRT_LAST_SHA | tail -1)
+          QCA_MAIN_NEW=$(check_one VIKINGYFY/immortalwrt main QCA_MAIN_LAST_SHA | tail -1)
+          echo "  libwrt=$LIBWRT_NEW qca_owrt=$QCA_OWRT_NEW qca_main=$QCA_MAIN_NEW"
+          if [ "$LIBWRT_NEW" = "true" ] || [ "$QCA_OWRT_NEW" = "true" ] || [ "$QCA_MAIN_NEW" = "true" ]; then
             echo "has_new=true" >> "$GITHUB_OUTPUT"
-            echo "New upstream commit found, proceed."
+          else
+            echo "has_new=false" >> "$GITHUB_OUTPUT"
           fi
+          echo "libwrt_new=$LIBWRT_NEW" >> "$GITHUB_OUTPUT"
+          echo "qca_owrt_new=$QCA_OWRT_NEW" >> "$GITHUB_OUTPUT"
+          echo "qca_main_new=$QCA_MAIN_NEW" >> "$GITHUB_OUTPUT"
 
-      # 原有清理逻辑保持不变，仅增加前提判断
+      # 原有清理逻辑保持不变，仅在任一源码有新提交时执行
       - name: Delete old Releases and Workflows
         if: success() && steps.check.outputs.has_new == 'true'
         uses: ophub/delete-releases-workflows@main
@@ -48,9 +54,15 @@ jobs:
           delete_workflows: true
           workflows_keep_day: 0
 
-      # 清理完成后再拉起 AX3600 双配置编译
+      # 哪个源码更新就触发哪套编译，互不影响
       - name: Trigger LibWrt AX3600 build
-        if: success() && steps.check.outputs.has_new == 'true'
+        if: success() && steps.check.outputs.libwrt_new == 'true'
         env:
           GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
-        run: gh workflow run LIBWRT-AX3600.yml --repo "${{github.repository}}"
+        run: gh workflow run LIBWRT-AX3600.yml --repo "$GITHUB_REPOSITORY"
+
+      - name: Trigger QCA-ALL build
+        if: success() && (steps.check.outputs.qca_owrt_new == 'true' || steps.check.outputs.qca_main_new == 'true')
+        env:
+          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+        run: gh workflow run QCA-ALL.yml --repo "$GITHUB_REPOSITORY"
