@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: MIT
+
+#轻量定时分发：检查到期的失败重试，到点才拉起编译，避免 runner 空等一小时
+name: Retry-Dispatch
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: write-all
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check due retries
+        env:
+          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+        run: |
+          REPO="$GITHUB_REPOSITORY"
+          NOW=$(date +%s)
+          for item in "LIBWRT:LIBWRT_RETRY_AFTER:LIBWRT-AX3600.yml" "QCA:QCA_RETRY_AFTER:QCA-ALL.yml"; do
+            IFS=: read -r KEY VAR WF <<< "$item"
+            AFTER=$(gh variable get "$VAR" --repo "$REPO" 2>/dev/null || echo 0)
+            [[ "$AFTER" =~ ^[0-9]+$ ]] || AFTER=0
+            if [ "$AFTER" -gt 0 ] && [ "$NOW" -ge "$AFTER" ]; then
+              echo "[$KEY] retry due (after=$AFTER now=$NOW), dispatching $WF"
+              gh variable set "$VAR" -v 0 --repo "$REPO"
+              if gh workflow run "$WF" --repo "$REPO"; then
+                echo "[$KEY] dispatched OK"
+              else
+                echo "[$KEY] dispatch failed, restoring $VAR=$AFTER"
+                gh variable set "$VAR" -v "$AFTER" --repo "$REPO"
+              fi
+            else
+              echo "[$KEY] not due (after=$AFTER now=$NOW)"
+            fi
+          done
