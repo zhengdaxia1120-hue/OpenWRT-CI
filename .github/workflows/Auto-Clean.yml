@@ -16,7 +16,29 @@ jobs:
   auto_clean:
     runs-on: ubuntu-24.04
     steps:
+      # 前提：上游源码有新提交才继续清理与编译
+      - name: Check upstream new commits
+        id: check
+        env:
+          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+        run: |
+          UP=$(gh api repos/LiBwrt/LibWrt/commits/25.12-nss --jq .sha)
+          LAST=$(gh api "repos/${{github.repository}}/releases?per_page=100" \
+            --jq 'map(select((.body // "") | contains("LiBwrt/LibWrt"))) | .[0].body // ""' \
+            | grep -oE '提交：[[:space:]]*[0-9a-f]{40}' | head -1 | grep -oE '[0-9a-f]{40}' || true)
+          echo "upstream commit : ${UP}"
+          echo "last built commit: ${LAST:-none}"
+          if [ "$UP" = "$LAST" ]; then
+            echo "has_new=false" >> "$GITHUB_OUTPUT"
+            echo "No new upstream commit, skip clean & build."
+          else
+            echo "has_new=true" >> "$GITHUB_OUTPUT"
+            echo "New upstream commit found, proceed."
+          fi
+
+      # 原有清理逻辑保持不变，仅增加前提判断
       - name: Delete old Releases and Workflows
+        if: success() && steps.check.outputs.has_new == 'true'
         uses: ophub/delete-releases-workflows@main
         with:
           gh_token: ${{secrets.GITHUB_TOKEN}}
@@ -25,3 +47,10 @@ jobs:
           delete_tags: true
           delete_workflows: true
           workflows_keep_day: 0
+
+      # 清理完成后再拉起 AX3600 双配置编译
+      - name: Trigger LibWrt AX3600 build
+        if: success() && steps.check.outputs.has_new == 'true'
+        env:
+          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+        run: gh workflow run LIBWRT-AX3600.yml --repo "${{github.repository}}"
