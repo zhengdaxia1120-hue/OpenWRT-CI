@@ -1,0 +1,22 @@
+# LibWrt / Xiaomi AX3600 (stock layout) - 无 Wi-Fi
+# 平台
+CONFIG_TARGET_qualcommax=y
+CONFIG_TARGET_qualcommax_ipq807x=y
+# 设备
+CONFIG_TARGET_DEVICE_qualcommax_ipq807x_DEVICE_xiaomi_ax3600=n
+CONFIG_TARGET_DEVICE_qualcommax_ipq807x_DEVICE_xiaomi_ax3600-stock=y
+# 512MB 内存档位（AX3600 为 512MB）
+CONFIG_IPQ_MEM_PROFILE_512=y
+# 关闭无线驱动 / 固件 / NSS Wi-Fi 卸载
+CONFIG_ATH11K_NSS_SUPPORT=n
+CONFIG_PACKAGE_MAC80211_NSS_SUPPORT=n
+CONFIG_PACKAGE_kmod-ath=n
+CONFIG_PACKAGE_kmod-ath10k-ct-smallbuffers=n
+CONFIG_PACKAGE_kmod-ath11k=n
+CONFIG_PACKAGE_kmod-ath11k-ahb=n
+CONFIG_PACKAGE_kmod-ath11k-pci=n
+CONFIG_PACKAGE_ath10k-firmware-qca9887-ct=n
+CONFIG_PACKAGE_ath11k-firmware-ipq8074=n
+CONFIG_PACKAGE_wpad-basic-mbedtls=n
+CONFIG_PACKAGE_wpad-openssl=n
+CONFIG_PACKAGE_wpad-basic=n
