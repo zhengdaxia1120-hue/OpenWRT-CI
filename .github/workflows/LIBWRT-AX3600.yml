@@ -52,6 +52,7 @@ jobs:
     needs: config
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       - name: Handle result
         env:
@@ -65,13 +66,17 @@ jobs:
               echo "Test run failed, no retry."; exit 0
             fi
             N=$(gh variable get LIBWRT_FAIL_COUNT --repo "$REPO" 2>/dev/null || echo 0)
-            N=$((N+1))
-            gh variable set LIBWRT_FAIL_COUNT -v "$N" --repo "$REPO"
-            if [ "$N" -le 2 ]; then
-              echo "Build failed ($N/2), retrying..."
+            if [ "$N" -lt 1 ]; then
+              gh variable set LIBWRT_FAIL_COUNT -v 1 --repo "$REPO"
+              echo "Failure 1/3: retry immediately."
+              gh workflow run LIBWRT-AX3600.yml --repo "$REPO"
+            elif [ "$N" -lt 2 ]; then
+              gh variable set LIBWRT_FAIL_COUNT -v 2 --repo "$REPO"
+              echo "Failure 2/3: wait 1 hour, then retry."
+              sleep 3600
               gh workflow run LIBWRT-AX3600.yml --repo "$REPO"
             else
-              echo "Build failed 3 times, stop retrying. Will retry on next daily Auto-Clean."
+              echo "Failure 3/3: stop retrying. Will retry on next daily Auto-Clean."
               gh variable set LIBWRT_FAIL_COUNT -v 0 --repo "$REPO"
             fi
             exit 0
