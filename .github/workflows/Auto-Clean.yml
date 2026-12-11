@@ -20,14 +20,15 @@ jobs:
       - name: Check upstream new commits
         id: check
         env:
-          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          GH_TOKEN: ${{secrets.CI_PAT}}
         run: |
           check_one() {
             local repo="$1" branch="$2" var="$3"
-            local head=$(gh api "repos/$repo/commits/$branch" --jq .sha)
-            local last=$(gh variable get "$var" --repo "$GITHUB_REPOSITORY" 2>/dev/null || echo "")
-            echo "  $repo [$branch]: head=${head:0:12} last=${last:0:12}"
-            if [ "$head" != "$last" ]; then echo "true"; else echo "false"; fi
+            local head last
+            head=$(gh api "repos/$repo/commits/$branch" --jq .sha) || head=""
+            last=$(gh variable get "$var" --repo "$GITHUB_REPOSITORY") || last=""
+            echo "  [diag] $repo [$branch]: head=${head:0:12} last=${last:0:12}" >&2
+            if [ -n "$head" ] && [ "$head" = "$last" ]; then echo "false"; else echo "true"; fi
           }
           LIBWRT_NEW=$(check_one LiBwrt/LibWrt 25.12-nss LIBWRT_LAST_SHA | tail -1)
           QCA_OWRT_NEW=$(check_one VIKINGYFY/immortalwrt owrt QCA_OWRT_LAST_SHA | tail -1)
