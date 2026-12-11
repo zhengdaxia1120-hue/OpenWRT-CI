@@ -17,7 +17,7 @@ jobs:
     steps:
       - name: Check due retries
         env:
-          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          GH_TOKEN: ${{secrets.CI_PAT}}
         run: |
           REPO="$GITHUB_REPOSITORY"
           NOW=$(date +%s)
