@@ -22,18 +22,21 @@ jobs:
         env:
           GH_TOKEN: ${{secrets.CI_PAT}}
         run: |
+          # 读不到上游 HEAD 或锚点时输出 error（fail-closed），整个检查失败，不触发任何编译
           check_one() {
             local repo="$1" branch="$2" var="$3"
             local head last
-            head=$(gh api "repos/$repo/commits/$branch" --jq .sha) || head=""
-            last=$(gh variable get "$var" --repo "$GITHUB_REPOSITORY") || last=""
+            head=$(gh api "repos/$repo/commits/$branch" --jq .sha) || { echo "error"; return; }
+            [ -n "$head" ] || { echo "error"; return; }
+            last=$(gh variable get "$var" --repo "$GITHUB_REPOSITORY") || { echo "error"; return; }
             echo "  [diag] $repo [$branch]: head=${head:0:12} last=${last:0:12}" >&2
-            if [ -n "$head" ] && [ "$head" = "$last" ]; then echo "false"; else echo "true"; fi
+            if [ "$head" = "$last" ]; then echo "false"; else echo "true"; fi
           }
           LIBWRT_NEW=$(check_one LiBwrt/LibWrt 25.12-nss LIBWRT_LAST_SHA | tail -1)
           QCA_OWRT_NEW=$(check_one VIKINGYFY/immortalwrt owrt QCA_OWRT_LAST_SHA | tail -1)
           QCA_MAIN_NEW=$(check_one VIKINGYFY/immortalwrt main QCA_MAIN_LAST_SHA | tail -1)
           echo "  libwrt=$LIBWRT_NEW qca_owrt=$QCA_OWRT_NEW qca_main=$QCA_MAIN_NEW"
+          case "$LIBWRT_NEW$QCA_OWRT_NEW$QCA_MAIN_NEW" in *error*) echo "::error::检查失败，放弃本轮，不编译"; exit 1;; esac
           if [ "$LIBWRT_NEW" = "true" ] || [ "$QCA_OWRT_NEW" = "true" ] || [ "$QCA_MAIN_NEW" = "true" ]; then
             echo "has_new=true" >> "$GITHUB_OUTPUT"
           else

@@ -61,6 +61,9 @@ jobs:
           TEST: ${{inputs.TEST || false}}
         run: |
           REPO="$GITHUB_REPOSITORY"
+          if [ "$RESULT" = "cancelled" ]; then
+            echo "Run cancelled, no retry (cancel is not a build failure)."; exit 0
+          fi
           if [ "$RESULT" != "success" ]; then
             if [ "$TEST" = "true" ]; then
               echo "Test run failed, no retry."; exit 0
