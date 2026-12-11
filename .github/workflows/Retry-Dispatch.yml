@@ -27,12 +27,12 @@ jobs:
             [[ "$AFTER" =~ ^[0-9]+$ ]] || AFTER=0
             if [ "$AFTER" -gt 0 ] && [ "$NOW" -ge "$AFTER" ]; then
               echo "[$KEY] retry due (after=$AFTER now=$NOW), dispatching $WF"
-              gh variable set "$VAR" -v 0 --repo "$REPO"
+              gh variable set "$VAR" --body 0 --repo "$REPO"
               if gh workflow run "$WF" --repo "$REPO"; then
                 echo "[$KEY] dispatched OK"
               else
                 echo "[$KEY] dispatch failed, restoring $VAR=$AFTER"
-                gh variable set "$VAR" -v "$AFTER" --repo "$REPO"
+                gh variable set "$VAR" --body "$AFTER" --repo "$REPO"
               fi
             else
               echo "[$KEY] not due (after=$AFTER now=$NOW)"
