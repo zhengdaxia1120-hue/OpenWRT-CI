@@ -70,26 +70,39 @@ if [ -d "$GITHUB_WORKSPACE/files" ]; then
     
 fi
 
-# LibWrt 适配：补齐 Settings.sh 需要的目录；无 Wi-Fi 配置移除设备包中的无线组件
-if [[ "${WRT_SOURCE,,}" == *"libwrt"* ]]; then
-	mkdir -p ./target/linux/qualcommax/base-files/etc/uci-defaults ./target/linux/qualcommax/dts
+# 无 WIFI 配置：移除 AX3600 设备包中的无线组件（适用于所有源）
+if [[ "${WRT_CONFIG,,}" == *"wifi-no"* ]]; then
+	python3 - <<'PY'
+import glob, re
 
-	if [[ "${WRT_CONFIG,,}" == *"wifi-no"* ]]; then
-		MK="./target/linux/qualcommax/image/ipq807x.mk"
-		if [ -f "$MK" ]; then
-			python3 - "$MK" <<'PY'
-import sys
-p = sys.argv[1]
-s = open(p, encoding="utf-8").read()
-old = "DEVICE_PACKAGES := ipq-wifi-xiaomi_ax3600 kmod-ath10k-ct-smallbuffers ath10k-firmware-qca9887-ct \\\n\t\t-kmod-usb3"
-new = "DEVICE_PACKAGES := \\\n\t\t-kmod-usb3"
-if old in s:
-    s = s.replace(old, new)
-    print("libwrt ax3600 wifi device packages removed")
-else:
-    print("libwrt ax3600 device packages pattern not found")
-open(p, "w", encoding="utf-8").write(s)
+WIFI = re.compile(r'wifi|ath10k|ath11k|wpad|hostapd|wireless|nss-wifi', re.I)
+DEV = re.compile(r'define Device/xiaomi_ax3600\b.*?endef', re.S)
+PKG = re.compile(r'(DEVICE_PACKAGES\s*:=)((?:[^\n]*\\\n)*[^\n]*)')
+
+found = False
+for p in glob.glob('./target/linux/qualcommax/image/*.mk'):
+    s = open(p, encoding='utf-8').read()
+    m = DEV.search(s)
+    if not m:
+        continue
+    found = True
+    blk = m.group(0)
+
+    def fix(pm):
+        toks = pm.group(2).replace('\\\n', ' ').split()
+        hit = [t for t in toks if WIFI.search(t)]
+        kept = [t for t in toks if not WIFI.search(t)]
+        print(f"{p}: removed {hit}")
+        return pm.group(1) + ' \\\n\t\t' + ' '.join(kept)
+
+    nb, n = PKG.subn(fix, blk, count=1)
+    if n:
+        open(p, 'w', encoding='utf-8').write(s.replace(blk, nb, 1))
+        print(f"wifi device packages removed: {p}")
+    else:
+        print(f"DEVICE_PACKAGES not found in block: {p}")
+
+if not found:
+    print("xiaomi_ax3600 device block not found")
 PY
-		fi
-	fi
 fi
