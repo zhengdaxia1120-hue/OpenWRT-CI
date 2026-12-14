@@ -126,7 +126,7 @@ else
 	echo "ax3600 dts not found, skip port labels"
 fi
 
-# AX3600 WAN/LAN 角色：LAN = lan1，WAN = lan2 lan3 wan
+# AX3600 WAN/LAN 角色：LAN = lan1 lan2 lan3，WAN = wan
 BOARD="./target/linux/qualcommax/ipq807x/base-files/etc/board.d/02_network"
 if [ -f "$BOARD" ]; then
 	python3 - "$BOARD" <<'PY'
@@ -134,7 +134,7 @@ import sys
 p = sys.argv[1]
 s = open(p, encoding='utf-8').read()
 old = 'ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"'
-new = 'ucidef_set_interfaces_lan_wan "lan1" "lan2 lan3 wan"'
+new = 'ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"'
 n = s.count(old)
 if n == 1:
     open(p, 'w', encoding='utf-8').write(s.replace(old, new, 1))
