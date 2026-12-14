@@ -69,9 +69,9 @@ jobs:
           GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
         run: |
           gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '.[].tagName' \
-            | grep -F -- "LiBwrt" \
+            | { grep -F -- "LiBwrt" || true; } \
             | while read -r TAG; do
-                gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes && echo "deleted $TAG"
+                gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes && echo "deleted $TAG" || echo "warning: failed to delete $TAG"
               done
 
       # QCA-ALL 每次会同时编译 owrt 与 main 两个分支，因此只要任一有更新，就清理这两组
@@ -81,20 +81,20 @@ jobs:
           GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
         run: |
           gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '.[].tagName' \
-            | grep -E -- "-owrt-|-main-" \
+            | { grep -E -- "-owrt-|-main-" || true; } \
             | while read -r TAG; do
-                gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes && echo "deleted $TAG"
+                gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes && echo "deleted $TAG" || echo "warning: failed to delete $TAG"
               done
 
       # 哪个源码更新就触发哪套编译，互不影响（必须在清理之后，否则会删掉刚编译出的新 Release）
       - name: Trigger LibWrt AX3600 build
-        if: success() && steps.check.outputs.libwrt_new == 'true'
+        if: ${{ !cancelled() && steps.check.outputs.libwrt_new == 'true' }}
         env:
           GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
         run: gh workflow run LIBWRT-AX3600.yml --repo "$GITHUB_REPOSITORY"
 
       - name: Trigger QCA-ALL build
-        if: success() && (steps.check.outputs.qca_owrt_new == 'true' || steps.check.outputs.qca_main_new == 'true')
+        if: ${{ !cancelled() && (steps.check.outputs.qca_owrt_new == 'true' || steps.check.outputs.qca_main_new == 'true') }}
         env:
           GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
         run: gh workflow run QCA-ALL.yml --repo "$GITHUB_REPOSITORY"
