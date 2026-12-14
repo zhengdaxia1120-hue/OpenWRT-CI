@@ -145,3 +145,23 @@ PY
 else
 	echo "board file not found: $BOARD"
 fi
+
+# LibWrt AX3600：DTS 在 files/ 下，端口标签位于 &dpN 节点，与 owrt 一致改为 lan1/lan2/lan3/wan
+LIBDTS="./target/linux/qualcommax/files/arch/arm64/boot/dts/qcom"
+if [ -f "$LIBDTS/ipq8071-ax3600.dtsi" ] && [ -f "$LIBDTS/ipq8071-ax3600.dts" ]; then
+	cp -f "$LIBDTS/ipq8071-ax3600.dtsi" "$LIBDTS/ipq8071-ax3600-ports.dtsi"
+	python3 - "$LIBDTS/ipq8071-ax3600-ports.dtsi" <<'PY'
+import sys, re
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+m = {'dp2': 'lan1', 'dp3': 'lan2', 'dp4': 'lan3', 'dp5': 'wan'}
+for node, new in m.items():
+    s, n = re.subn(r'(&%s \{[^}]*?label = )"[^"]+"' % node, lambda x: x.group(1) + '"%s"' % new, s, count=1)
+    print(f"libwrt ax3600 port label &{node} -> {new} (matched {n})")
+open(p, 'w', encoding='utf-8').write(s)
+PY
+	sed -i 's/#include "ipq8071-ax3600.dtsi"/#include "ipq8071-ax3600-ports.dtsi"/' "$LIBDTS/ipq8071-ax3600.dts"
+	[ -f "$LIBDTS/ipq8071-ax3600-stock.dts" ] && sed -i 's/#include "ipq8071-ax3600.dtsi"/#include "ipq8071-ax3600-ports.dtsi"/' "$LIBDTS/ipq8071-ax3600-stock.dts"
+else
+	echo "libwrt ax3600 dts not found, skip port labels"
+fi
