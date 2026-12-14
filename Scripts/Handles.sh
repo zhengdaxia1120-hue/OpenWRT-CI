@@ -6,14 +6,16 @@ FEEDS_PATH="./feeds"
 PACKAGE_PATH="./package"
 
 #修改argon主题字体和颜色
-if [ -d "$PACKAGE_PATH/luci-theme-argon" ]; then
+ARGON_CFG="$PACKAGE_PATH/luci-theme-argon/luci-app-argon-config/root/etc/config/argon"
+if [ -f "$ARGON_CFG" ]; then
 	echo " "
-	if sed -i "s/primary '.*'/primary '#31a1a1'/g; s/'0.2'/'0.5'/g; s/'none'/'bing'/g; s/'600'/'normal'/g" \
-		"$PACKAGE_PATH/luci-theme-argon/luci-app-argon-config/root/etc/config/argon"; then
+	if sed -i "s/primary '.*'/primary '#31a1a1'/g; s/'0.2'/'0.5'/g; s/'none'/'bing'/g; s/'600'/'normal'/g" "$ARGON_CFG"; then
 		echo "theme-argon has been fixed!"
 	else
 		echo "theme-argon fix failed; continuing!"
 	fi
+else
+	echo "theme-argon config not found, skipped"
 fi
 
 #修改aurora菜单式样
