@@ -104,3 +104,44 @@ for p in glob.glob('./target/linux/qualcommax/image/*.mk'):
         print(f"updated: {p}")
 PY
 fi
+
+# AX3600 端口角色与界面标签：机箱 WAN 口(port@2)改为 lan1，port@3/4/5 为 lan2/lan3/wan
+# 只对 AX3600 使用单独复制的 dtsi，避免影响 AX6（同样引用 ipq8071-xiaomi.dtsi）
+DTS_DIR="./target/linux/qualcommax/dts"
+if [ -f "$DTS_DIR/ipq8071-xiaomi.dtsi" ] && [ -f "$DTS_DIR/ipq8071-ax3600.dts" ]; then
+	cp -f "$DTS_DIR/ipq8071-xiaomi.dtsi" "$DTS_DIR/ipq8071-xiaomi-ax3600-ports.dtsi"
+	python3 - "$DTS_DIR/ipq8071-xiaomi-ax3600-ports.dtsi" <<'PY'
+import sys, re
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+m = {'swport2': 'lan1', 'swport3': 'lan2', 'swport4': 'lan3', 'swport5': 'wan'}
+for sp, new in m.items():
+    s, n = re.subn(r'(%s: port@\d+ \{\s*reg = <\d+>;\s*label = )"[^"]+"' % sp,
+                   lambda x: x.group(1) + '"%s"' % new, s, count=1)
+    print(f"ax3600 port label {sp} -> {new} (matched {n})")
+open(p, 'w', encoding='utf-8').write(s)
+PY
+	sed -i 's/#include "ipq8071-xiaomi.dtsi"/#include "ipq8071-xiaomi-ax3600-ports.dtsi"/' "$DTS_DIR/ipq8071-ax3600.dts"
+else
+	echo "ax3600 dts not found, skip port labels"
+fi
+
+# AX3600 WAN/LAN 角色：LAN = lan1，WAN = lan2 lan3 wan
+BOARD="./target/linux/qualcommax/ipq807x/base-files/etc/board.d/02_network"
+if [ -f "$BOARD" ]; then
+	python3 - "$BOARD" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+old = 'ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"'
+new = 'ucidef_set_interfaces_lan_wan "lan1" "lan2 lan3 wan"'
+n = s.count(old)
+if n == 1:
+    open(p, 'w', encoding='utf-8').write(s.replace(old, new, 1))
+    print("ax3600 board roles updated")
+else:
+    print(f"ax3600 board pattern matched {n} times, skipped")
+PY
+else
+	echo "board file not found: $BOARD"
+fi
