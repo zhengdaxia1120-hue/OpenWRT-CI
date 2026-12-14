@@ -104,3 +104,28 @@ for p in glob.glob('./target/linux/qualcommax/image/*.mk'):
         print(f"updated: {p}")
 PY
 fi
+
+# AX3600 交换 WAN/LAN 口
+BOARD="./target/linux/qualcommax/ipq807x/base-files/etc/board.d/02_network"
+if [ ! -f "$BOARD" ]; then
+	echo "board file not found: $BOARD"
+else
+	python3 - "$BOARD" <<'PY'
+import sys, re
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+m = re.search(r'xiaomi,ax3600[^\n]*\)\n(.*?);;', s, re.S)
+if not m:
+    print("ax3600 case not found")
+    sys.exit(0)
+blk = m.group(0)
+nb, n = re.subn(r'ucidef_set_interfaces_lan_wan "([^"]+)" "([^"]+)"',
+                lambda x: f'ucidef_set_interfaces_lan_wan "{x.group(2)}" "{x.group(1)}"',
+                blk, count=1)
+if n:
+    open(p, 'w', encoding='utf-8').write(s.replace(blk, nb, 1))
+    print("ax3600 wan/lan swapped")
+else:
+    print("ucidef_set_interfaces_lan_wan not found in ax3600 block")
+PY
+fi

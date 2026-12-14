@@ -1,4 +1,3 @@
-
 #!/bin/bash
 # SPDX-License-Identifier: MIT
 # Copyright (C) 2026 VIKINGYFY
@@ -32,7 +31,8 @@ UPDATE_PACKAGE() {
 		fi
 	done
 
-	# 克隆 GitHub 仓库
+	# 克隆 GitHub 仓库（先清理旧目录，避免 already exists 报错）
+	rm -rf "$REPO_PATH"
 	git clone --depth=1 --single-branch --branch $PKG_BRANCH "https://github.com/$PKG_REPO.git" $REPO_PATH
 
 	# 处理克隆的仓库
