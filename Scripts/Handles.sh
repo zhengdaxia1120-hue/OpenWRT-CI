@@ -70,39 +70,35 @@ if [ -d "$GITHUB_WORKSPACE/files" ]; then
     
 fi
 
-# 无 WIFI 配置：移除 AX3600 设备包中的无线组件（适用于所有源）
+# 无 WIFI 配置：移除所有设备包中的无线组件
 if [[ "${WRT_CONFIG,,}" == *"wifi-no"* ]]; then
 	python3 - <<'PY'
 import glob, re
 
 WIFI = re.compile(r'wifi|ath10k|ath11k|wpad|hostapd|wireless|nss-wifi', re.I)
-DEV = re.compile(r'define Device/xiaomi_ax3600\b.*?endef', re.S)
+DEV = re.compile(r'(define Device/\S+.*?endef)', re.S)
 PKG = re.compile(r'(DEVICE_PACKAGES\s*:=)((?:[^\n]*\\\n)*[^\n]*)')
 
-found = False
 for p in glob.glob('./target/linux/qualcommax/image/*.mk'):
     s = open(p, encoding='utf-8').read()
-    m = DEV.search(s)
-    if not m:
-        continue
-    found = True
-    blk = m.group(0)
 
-    def fix(pm):
-        toks = pm.group(2).replace('\\\n', ' ').split()
-        hit = [t for t in toks if WIFI.search(t)]
-        kept = [t for t in toks if not WIFI.search(t)]
-        print(f"{p}: removed {hit}")
-        return pm.group(1) + ' \\\n\t\t' + ' '.join(kept)
+    def fix_dev(dm):
+        blk = dm.group(1)
+        dev = blk.split()[1]
 
-    nb, n = PKG.subn(fix, blk, count=1)
-    if n:
-        open(p, 'w', encoding='utf-8').write(s.replace(blk, nb, 1))
-        print(f"wifi device packages removed: {p}")
-    else:
-        print(f"DEVICE_PACKAGES not found in block: {p}")
+        def fix_pkg(pm):
+            toks = pm.group(2).replace('\\\n', ' ').split()
+            hit = [t for t in toks if WIFI.search(t)]
+            kept = [t for t in toks if not WIFI.search(t)]
+            if hit:
+                print(f"{p} {dev}: removed {hit}")
+            return pm.group(1) + ' \\\n\t\t' + ' '.join(kept)
 
-if not found:
-    print("xiaomi_ax3600 device block not found")
+        return PKG.sub(fix_pkg, blk, count=1)
+
+    ns = DEV.sub(fix_dev, s)
+    if ns != s:
+        open(p, 'w', encoding='utf-8').write(ns)
+        print(f"updated: {p}")
 PY
 fi
