@@ -46,19 +46,47 @@ jobs:
           echo "qca_owrt_new=$QCA_OWRT_NEW" >> "$GITHUB_OUTPUT"
           echo "qca_main_new=$QCA_MAIN_NEW" >> "$GITHUB_OUTPUT"
 
-      # 原有清理逻辑保持不变，仅在任一源码有新提交时执行
-      - name: Delete old Releases and Workflows
+      # 清理工作流运行记录（与原逻辑相同，仅在任一源码有新提交时执行；不删除 Release）
+      - name: Delete old Workflow runs
         if: success() && steps.check.outputs.has_new == 'true'
         uses: ophub/delete-releases-workflows@main
         with:
           gh_token: ${{secrets.GITHUB_TOKEN}}
-          delete_releases: true
-          releases_keep_latest: 0
-          delete_tags: true
+          delete_releases: false
+          delete_tags: false
           delete_workflows: true
           workflows_keep_day: 0
 
-      # 哪个源码更新就触发哪套编译，互不影响
+      # 只删除本次会重新编译的源码的 Release（连同 tag）。
+      # 原来一律删除全部 Release，导致未更新的源码固件被删却没有重新编译。
+      # Release tag 格式：<配置>-<来源>-<分支>-<日期>
+      #   LibWrt：            含 LiBwrt
+      #   VIKINGYFY owrt 分支：含 -owrt-
+      #   VIKINGYFY main 分支：含 -main-
+      - name: Clean LibWrt releases
+        if: success() && steps.check.outputs.libwrt_new == 'true'
+        env:
+          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '.[].tagName' \
+            | grep -F -- "LiBwrt" \
+            | while read -r TAG; do
+                gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes && echo "deleted $TAG"
+              done
+
+      # QCA-ALL 每次会同时编译 owrt 与 main 两个分支，因此只要任一有更新，就清理这两组
+      - name: Clean QCA releases
+        if: success() && (steps.check.outputs.qca_owrt_new == 'true' || steps.check.outputs.qca_main_new == 'true')
+        env:
+          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '.[].tagName' \
+            | grep -E -- "-owrt-|-main-" \
+            | while read -r TAG; do
+                gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes && echo "deleted $TAG"
+              done
+
+      # 哪个源码更新就触发哪套编译，互不影响（必须在清理之后，否则会删掉刚编译出的新 Release）
       - name: Trigger LibWrt AX3600 build
         if: success() && steps.check.outputs.libwrt_new == 'true'
         env:
