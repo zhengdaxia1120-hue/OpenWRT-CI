@@ -115,10 +115,19 @@ import sys, re
 p = sys.argv[1]
 s = open(p, encoding='utf-8').read()
 m = {'swport2': 'lan1', 'swport3': 'lan2', 'swport4': 'lan3', 'swport5': 'wan'}
+total = 0
 for sp, new in m.items():
     s, n = re.subn(r'(%s: port@\d+ \{\s*reg = <\d+>;\s*label = )"[^"]+"' % sp,
                    lambda x: x.group(1) + '"%s"' % new, s, count=1)
+    total += n
     print(f"ax3600 port label {sp} -> {new} (matched {n})")
+if total == 0:
+    # VIKINGYFY main 的写法：&dpN 节点直接带 label（dp2 对应机箱 WAN 口）
+    dm = {'dp2': 'lan1', 'dp3': 'lan2', 'dp4': 'lan3', 'dp5': 'wan'}
+    for dp, new in dm.items():
+        s, n = re.subn(r'(&%s \{[^}]*?label = )"[^"]+"' % dp,
+                       lambda x: x.group(1) + '"%s"' % new, s, count=1)
+        print(f"ax3600 port label &{dp} -> {new} (matched {n})")
 open(p, 'w', encoding='utf-8').write(s)
 PY
 	sed -i 's/#include "ipq8071-xiaomi.dtsi"/#include "ipq8071-xiaomi-ax3600-ports.dtsi"/' "$DTS_DIR/ipq8071-ax3600.dts"
