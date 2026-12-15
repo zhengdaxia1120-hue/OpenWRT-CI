@@ -307,6 +307,14 @@ jobs:
             WIFI名称：${{env.WRT_SSID}}
             WIFI密码：${{env.WRT_WORD}}
 
+            端口对应（AX3600，机箱丝印 → 固件界面）：
+            - 机箱 WAN 口 → lan1（LAN）
+            - 机箱 LAN1 口 → lan2（LAN）
+            - 机箱 LAN2 口 → lan3（LAN）
+            - 机箱 LAN3 口 → wan（WAN，上联网线插这里）
+            注意：界面端口卡片仍按名称排序，wan 排在最后，以此表为准。
+            刷机请选择不保留配置，否则旧网络配置会覆盖以上设置。
+
             内核版本：${{env.WRT_KVER}}
             插件列表：${{env.WRT_LIST}}
 
