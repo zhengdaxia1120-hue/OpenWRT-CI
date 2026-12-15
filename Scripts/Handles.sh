@@ -142,14 +142,13 @@ if [ -f "$BOARD" ]; then
 import sys
 p = sys.argv[1]
 s = open(p, encoding='utf-8').read()
-old = 'ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"'
-new = 'ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"'
-n = s.count(old)
+# 角色由 DTS 标签决定（wan 标签已在 dp5/swport5 上），board 无需替换，只做校验
+want = 'ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"'
+n = s.count(want)
 if n == 1:
-    open(p, 'w', encoding='utf-8').write(s.replace(old, new, 1))
-    print("ax3600 board roles updated")
+    print("ax3600 board roles already lan1 lan2 lan3 / wan (no change needed)")
 else:
-    print(f"ax3600 board pattern matched {n} times, skipped")
+    print(f"ax3600 board pattern matched {n} times, check manually")
 PY
 else
 	echo "board file not found: $BOARD"
