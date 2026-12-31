@@ -72,30 +72,6 @@ if [ -d "$GITHUB_WORKSPACE/files" ]; then
     
 fi
 
-# Aliyun AP8220 大分区布局：扩大内核 UBI 卷，与 AX3600 expand layout 一致（同为 IPQ8071 / 128MB NAND）
-AP_MK="./target/linux/qualcommax/image/ipq807x.mk"
-if [ -f "$AP_MK" ]; then
-	python3 - "$AP_MK" <<'PY'
-import re, sys
-p = sys.argv[1]
-s = open(p, encoding='utf-8').read()
-m = re.search(r'define Device/aliyun_ap8220\n.*?endef', s, re.S)
-if not m:
-	print("aliyun_ap8220 definition not found, skip large layout")
-	sys.exit(0)
-blk = m.group(0)
-if 'KERNEL_SIZE' in blk:
-	print("aliyun_ap8220 KERNEL_SIZE already set, skip")
-	sys.exit(0)
-new = blk.replace('\tDEVICE_VENDOR := Aliyun',
-	'\tDEVICE_VARIANT := (OpenWrt expand layout)\n\tKERNEL_SIZE := 36608k\n\tDEVICE_VENDOR := Aliyun', 1)
-s = s.replace(blk, new, 1)
-open(p, 'w', encoding='utf-8').write(s)
-print("aliyun_ap8220 large layout applied: KERNEL_SIZE 36608k")
-PY
-else
-	echo "ipq807x.mk not found, skip aliyun_ap8220 layout"
-fi
 
 # 无 WIFI 配置：移除所有设备包中的无线组件
 if [[ "${WRT_CONFIG,,}" == *"wifi-no"* ]]; then
