@@ -1,0 +1,5 @@
+# LibWrt 专用配置：追加在 GENERAL.txt 之后，只对 LiBwrt/LibWrt 生效
+# ruby 默认开启 YJIT，会触发 rust 主机工具链整体编译，关闭以缩短编译时间
+# CONFIG_RUBY_ENABLE_YJIT is not set
+# homeproxy 依赖 sing-box，需与 Packages.sh 中自动更新的 sing-box 配合
+CONFIG_PACKAGE_luci-app-homeproxy=y

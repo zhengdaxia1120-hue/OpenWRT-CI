@@ -182,6 +182,10 @@ jobs:
             cat $GITHUB_WORKSPACE/Config/$WRT_CONFIG.txt $GITHUB_WORKSPACE/Config/GENERAL.txt >> .config
           fi
 
+          if [[ "$WRT_SOURCE" == "LiBwrt/LibWrt" && -f "$GITHUB_WORKSPACE/Config/LIBWRT.txt" ]]; then
+            cat "$GITHUB_WORKSPACE/Config/LIBWRT.txt" >> .config
+          fi
+
           $GITHUB_WORKSPACE/Scripts/Settings.sh
 
           make defconfig -j$(nproc) && make clean -j$(nproc)
@@ -192,14 +196,6 @@ jobs:
           cd ./wrt/
 
           make download -j$(nproc)
-
-      - name: Pre-compile Ruby (LibWrt only)
-        if: ${{ !inputs.WRT_TEST && env.WRT_SOURCE == 'LiBwrt/LibWrt' }}
-        continue-on-error: true
-        run: |
-          cd ./wrt/
-
-          make package/feeds/packages/ruby/compile -j$(nproc) V=s || true
 
       - name: Compile Firmware
         if: ${{ !inputs.WRT_TEST }}
