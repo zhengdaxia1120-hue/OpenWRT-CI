@@ -193,6 +193,14 @@ jobs:
 
           make download -j$(nproc)
 
+      - name: Pre-compile Ruby (LibWrt only)
+        if: ${{ !inputs.WRT_TEST && env.WRT_SOURCE == 'LiBwrt/LibWrt' }}
+        continue-on-error: true
+        run: |
+          cd ./wrt/
+
+          make package/feeds/packages/ruby/compile -j$(nproc) V=s || true
+
       - name: Compile Firmware
         if: ${{ !inputs.WRT_TEST }}
         run: |
